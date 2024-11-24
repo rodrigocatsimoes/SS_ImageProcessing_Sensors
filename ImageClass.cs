@@ -14,6 +14,9 @@ using System.Runtime.InteropServices.ComTypes;
 using static System.Net.Mime.MediaTypeNames;
 using System.Web.UI.WebControls;
 using Emgu.CV.Ocl;
+using ResultsDLL;
+using Emgu.CV.CvEnum;
+using Emgu.CV.Util;
 
 namespace SS_OpenCV
 {
@@ -920,6 +923,538 @@ namespace SS_OpenCV
                     }
                 }
             }
+        }
+
+        //- Recebe a imagem a alterar e uma cópia da imagem
+        public static void Median(Image<Bgr, byte> imgDest, Image<Bgr, byte> imgOrig)
+{
+            // Apply a 3x3 median filter on the padded auxiliary image and store the result in imgDest
+            CvInvoke.MedianBlur(imgOrig, imgDest, 3);
+          
+        }
+
+        //- NÃO TÁ A FUNCIONAR
+        public static void Median3D(Image<Bgr, byte> imgDest, Image<Bgr, byte> imgOrig)
+        {
+            int width = imgOrig.Width;
+            int height = imgOrig.Height;
+
+            unsafe
+            {
+                // Create an auxiliary image with a padding border of 1 pixel on all sides
+                Image<Bgr, byte> imgAux = new Image<Bgr, byte>(width + 2, height + 2);
+                CvInvoke.CopyMakeBorder(imgOrig, imgAux, 1, 1, 1, 1, Emgu.CV.CvEnum.BorderType.Replicate); // Border is replicated
+
+                MIplImage mAux = imgAux.MIplImage;
+                byte* dataPtrAux = (byte*)mAux.ImageData.ToPointer(); // Pointer to the auxiliary image
+
+                MIplImage mDest = imgDest.MIplImage;
+                byte* dataPtrDest = (byte*)mDest.ImageData.ToPointer(); // Pointer to the destination image
+
+                int nChan = mAux.NChannels; // 3 channels (BGR)
+
+                // Iterate through the image (excluding the padding border)
+                for (int y = 1; y < height + 1; y++)
+                {
+                    for (int x = 1; x < width + 1; x++)
+                    {
+                        // Arrays to hold 3x3 neighborhood values for each channel
+                        byte[] neighborhoodB = new byte[9];
+                        byte[] neighborhoodG = new byte[9];
+                        byte[] neighborhoodR = new byte[9];
+
+                        int index = 0;
+
+                        // Collect the neighborhood pixel values
+                        for (int dy = -1; dy <= 1; dy++)
+                        {
+                            for (int dx = -1; dx <= 1; dx++)
+                            {
+                                byte* pixelPtr = dataPtrAux + ((y + dy) * (width + 2) + (x + dx)) * nChan;
+
+                                neighborhoodB[index] = pixelPtr[0]; // Blue channel
+                                neighborhoodG[index] = pixelPtr[1]; // Green channel
+                                neighborhoodR[index] = pixelPtr[2]; // Red channel
+
+                                index++;
+                            }
+                        }
+
+                        // Now, compute total distances for each pixel in the neighborhood
+                        double[] totalDistances = new double[9]; // Total distances for each neighborhood pixel
+
+                        for (int i = 0; i < 9; i++)
+                        {
+                            totalDistances[i] = 0;
+
+                            // Compare with all other pixels in the 3x3 neighborhood
+                            for (int j = 0; j < 9; j++)
+                            {
+                                // Manhattan distance in RGB space
+                                totalDistances[i] += Math.Abs(neighborhoodB[i] - neighborhoodB[j]) +
+                                                     Math.Abs(neighborhoodG[i] - neighborhoodG[j]) +
+                                                     Math.Abs(neighborhoodR[i] - neighborhoodR[j]);
+                            }
+                        }
+
+                        // Find the pixel with the smallest total distance
+                        int minIndex = 0;
+                        double minDistance = totalDistances[0];
+
+                        for (int i = 1; i < 9; i++)
+                        {
+                            if (totalDistances[i] < minDistance)
+                            {
+                                minDistance = totalDistances[i];
+                                minIndex = i;
+                            }
+                        }
+
+                        // Set the pixel with the smallest total distance as the median
+                        byte* pixelDestPtr = dataPtrDest + ((y - 1) * width + (x - 1)) * nChan;
+                        pixelDestPtr[0] = neighborhoodB[minIndex]; // Blue channel
+                        pixelDestPtr[1] = neighborhoodG[minIndex]; // Green channel
+                        pixelDestPtr[2] = neighborhoodR[minIndex]; // Red channel
+                    }
+                }
+            }
+        }
+        //- Recebe a imagem a analisar
+        //- Devolve o histograma
+
+        public static int[] Histogram_Gray(Emgu.CV.Image<Bgr, byte> img)
+        {
+            unsafe
+            {
+                MIplImage mAux = img.MIplImage;
+                byte* dataPtr = (byte*)mAux.ImageData.ToPointer(); // Pointer to the image data
+
+                // Get the width and height of the image
+                int width = mAux.Width;
+                int height = mAux.Height;
+
+                int nChan = mAux.NChannels; // number of channels - 3
+                int padding = mAux.WidthStep - mAux.NChannels * mAux.Width; // alignment bytes (padding)
+
+                // Step 2: Create an array to store the histogram (256 levels for grayscale)
+                int[] histogram = new int[256];
+
+                byte blue, green, red, gray;
+
+                // Traverse the image pixels
+                for (int y = 0; y < height; y++)
+                {
+                    for (int x = 0; x < width; x++)
+                    {
+                        // Retrieve 3 color components
+                        blue = dataPtr[0];
+                        green = dataPtr[1];
+                        red = dataPtr[2];
+
+                        // convert to gray
+                        gray = (byte)Math.Round(((int)blue + green + red) / 3.0);
+
+                        // Increment the corresponding intensity level in the histogram
+                        histogram[gray]++;
+
+                        // Advance the pointer to the next pixel
+                        dataPtr += nChan;
+                    }
+                    // At the end of the line, advance the pointer by the alignment bytes (padding)
+                    dataPtr += padding;
+                }
+
+                // Step 4: Return the histogram
+                return histogram;
+            }
+        }
+        //- recebe a imagem a alterar e o valor de threshold
+        public static void ConvertToBW(Emgu.CV.Image<Bgr, byte> img, int threshold)
+        {
+            unsafe
+            {
+                // direct access to the image memory(sequencial)
+                // direcion top left -> bottom right
+
+                MIplImage m = img.MIplImage;
+                byte* dataPtr = (byte*)m.ImageData.ToPointer(); // Pointer to the image
+                byte blue, green, red, gray;
+
+                int width = img.Width;
+                int height = img.Height;
+                int nChan = m.NChannels; // number of channels - 3
+                int padding = m.WidthStep - m.NChannels * m.Width; // alinhament bytes (padding)
+                int x, y;
+
+                if (nChan == 3) // image in RGB
+                {
+                    for (y = 0; y < height; y++)
+                    {
+                        for (x = 0; x < width; x++)
+                        {
+                            //retrieve 3 colour components
+                            blue = dataPtr[0];
+                            green = dataPtr[1];
+                            red = dataPtr[2];
+
+                            // convert to gray
+                            gray = (byte)Math.Round(((int)blue + green + red) / 3.0);
+                            
+                            if(gray > threshold)
+                            {
+                                // store in the image
+                                dataPtr[0] = dataPtr[1]= dataPtr[2]= 255;
+                            }
+                            else
+                            {
+                                dataPtr[0] = dataPtr[1] = dataPtr[2] = 0;
+                            }
+
+                            // advance the pointer to the next pixel
+                            dataPtr += nChan;
+                        }
+
+                        //at the end of the line advance the pointer by the aligment bytes (padding)
+                        dataPtr += padding;
+                    }
+                }
+            }
+        }
+
+        public static void ConvertToBW_Otsu(Emgu.CV.Image<Bgr, byte> img)
+        {
+            unsafe
+            {
+                MIplImage mAux = img.MIplImage;
+                byte* dataPtr = (byte*)mAux.ImageData.ToPointer(); // Pointer to the image data
+
+                // Get the width and height of the image
+                int width = mAux.Width;
+                int height = mAux.Height;
+
+                int nChan = mAux.NChannels; // number of channels - 3
+                int padding = mAux.WidthStep - mAux.NChannels * mAux.Width; // alignment bytes (padding)
+
+                // Step 2: Create an array to store the histogram (256 levels for grayscale)
+                int[] histogram = Histogram_Gray(img);
+
+                float numP = width * height;
+                float sigma, u1 = 0, u2 = 0, sigmaxing = 0, q1, q2, q1i, q2i;
+                int tmax = 0;
+
+                for (int threshold = 1; threshold < 256; threshold++) { 
+
+                    q1i = q2i = q1 = q2 = 0;
+
+                    for (int i = 0; i <= threshold ; i++) {
+
+                        q1  += histogram[i]/numP;
+                        q1i += (histogram[i] * i)/numP;
+                    }
+
+                    for (int i = threshold; i < 255; i++)
+                    {
+                        q2  += histogram[i]/numP;
+                        q2i += (histogram[i] * i)/numP;
+                    }
+
+                    u1 = q1i/q1;
+                    u2 = q2i/q2;
+
+                    sigma = (q1 * q2 * (float)Math.Pow(u1 - u2,2));
+
+                    if (sigma > sigmaxing)
+                    {
+                        sigmaxing = sigma;
+                        tmax = threshold;
+                    }
+                }
+                ConvertToBW(img, tmax);
+            }
+        }
+
+
+        /// <summary>
+        /// Sinal Reader
+        /// </summary>
+        /// <param name="imgDest">imagem de destino (cópia da original)</param>
+        /// <param name="imgOrig">imagem original </param>
+        /// <param name="level">nivel de dificuldade da imagem</param>
+        /// <param name="sinalResult">Objecto resultado - lista de sinais e
+        //respectivas informaçoes</param>
+        public static void SinalReader(Image<Bgr, byte> imgDest,Image<Bgr, byte> imgOrig,int level,out Results sinalResult) {
+
+            sinalResult = new Results();
+
+            //Sinal creation
+            Sinal sinal = new Sinal();
+            sinal.sinalEnum = ResultsEnum.sinal_limite_velocidade;
+            sinal.sinalRect = new Rectangle(10, 10, 200, 200);
+
+            Digito digito0 = new Digito();
+            digito0.digitoRect = new Rectangle(80, 30, 100, 40);
+            digito0.digito = "0";
+            sinal.digitos.Add(digito0);
+
+            Digito digito1 = new Digito();
+            digito1.digitoRect = new Rectangle(20, 30, 100, 40);
+            digito1.digito = "1";
+            sinal.digitos.Add(digito1);
+
+            Digito digito2 = new Digito();
+            digito2.digitoRect = new Rectangle(20, 30, 100, 40);
+            digito2.digito = "2";
+            sinal.digitos.Add(digito2);
+
+            Digito digito5 = new Digito();
+            digito5.digitoRect = new Rectangle(20, 30, 100, 40);
+            digito5.digito = "5";
+            sinal.digitos.Add(digito5);
+
+            imgDest.Draw(sinal.sinalRect, new Bgr(Color.Green));
+
+            // add sinal to results
+            sinalResult.results.Add(sinal);
+                
+            if(level == 0) { 
+
+                //deteção de objetos com met componenetes ligados
+                imageDetect(imgOrig);
+                
+                //comparar imgDest com imagens de referencia
+
+            }
+            if (level == 1)
+            {
+   
+
+                // Call the SignalDetect function and update the original image
+                imgOrig = SignalDetect(imgOrig);
+                //deteção de objetos com met componenetes ligados
+                imageDetect(imgOrig);
+                //comparar imgDest com imagens de referencia
+
+            }
+            //etc
+        }
+
+
+
+        public static Image<Bgr, byte> SignalDetect(Image<Bgr, byte> imgOrig)
+        {
+            // Detect the largest red object
+            Rectangle largestRectangle = DetectLargestRedObject(imgOrig);
+
+            if (!largestRectangle.IsEmpty)
+            {
+
+                // Add padding to the rectangle
+                const int padding = 10;
+                Rectangle paddedRectangle = AddPadding(largestRectangle, padding, imgOrig.Size);
+                // Crop the image to the detected rectangle
+                return CropImage(imgOrig, paddedRectangle);
+            }
+            else
+            {
+                Console.WriteLine("No valid rectangle to crop.");
+                return imgOrig; // Return the original image if no valid rectangle is found
+            }
+        }
+
+        private static Rectangle AddPadding(Rectangle rect, int padding, Size imageSize)
+        {
+            // Expand the rectangle by the padding amount
+            Rectangle paddedRect = new Rectangle(
+                x: Math.Max(rect.X - padding, 0), // Ensure X doesn't go out of bounds
+                y: Math.Max(rect.Y - padding, 0), // Ensure Y doesn't go out of bounds
+                width: Math.Min(rect.Width + 2 * padding, imageSize.Width - Math.Max(rect.X - padding, 0)), // Adjust width
+                height: Math.Min(rect.Height + 2 * padding, imageSize.Height - Math.Max(rect.Y - padding, 0)) // Adjust height
+            );
+
+            return paddedRect;
+        }
+
+
+        public static Image<Bgr, byte> CropImage(Image<Bgr, byte> originalImage, Rectangle rect)
+        {
+            if (originalImage == null)
+                throw new ArgumentNullException(nameof(originalImage));
+
+            if (rect.IsEmpty || rect.X < 0 || rect.Y < 0 ||
+                rect.Right > originalImage.Width || rect.Bottom > originalImage.Height)
+                throw new ArgumentException("Rectangle is out of bounds of the original image.", nameof(rect));
+
+            // Crop the region of interest
+            return originalImage.GetSubRect(rect).Clone();
+        }
+
+        public static Rectangle DetectLargestRedObject(Image<Bgr, byte> inputImage)
+        {
+            if (inputImage == null)
+                throw new ArgumentNullException(nameof(inputImage));
+
+            // Convert the image to HSV color space
+            Image<Hsv, byte> hsvImage = inputImage.Convert<Hsv, byte>();
+
+            // Define the lower and upper bounds for red color in HSV
+            // Red has two ranges in HSV: one near 0 and another near 180
+            Hsv lowerRed1 = new Hsv(0, 100, 100);  // Range 1: Hue 0-10
+            Hsv upperRed1 = new Hsv(10, 255, 255);
+            Hsv lowerRed2 = new Hsv(160, 100, 100); // Range 2: Hue 160-180
+            Hsv upperRed2 = new Hsv(180, 255, 255);
+
+            // Threshold the image to extract red regions
+            Image<Gray, byte> mask1 = hsvImage.InRange(lowerRed1, upperRed1);
+            Image<Gray, byte> mask2 = hsvImage.InRange(lowerRed2, upperRed2);
+
+            // Combine the two masks
+            Image<Gray, byte> redMask = mask1.Or(mask2);
+
+            // Perform morphological operations to clean up the mask
+            Mat kernel = CvInvoke.GetStructuringElement(ElementShape.Rectangle, new Size(5, 5), new Point(-1, -1));
+            CvInvoke.MorphologyEx(redMask, redMask, MorphOp.Close, kernel, new Point(-1, -1), 2, BorderType.Default, default(MCvScalar));
+
+            // Find contours of the detected red regions
+            using (VectorOfVectorOfPoint contours = new VectorOfVectorOfPoint())
+            {
+                Mat hierarchy = new Mat();
+                CvInvoke.FindContours(redMask, contours, hierarchy, RetrType.External, ChainApproxMethod.ChainApproxSimple);
+
+                // Find the largest contour by area
+                double maxArea = 0;
+                Rectangle largestRectangle = Rectangle.Empty;
+
+                for (int i = 0; i < contours.Size; i++)
+                {
+                    double area = CvInvoke.ContourArea(contours[i]);
+                    if (area > maxArea)
+                    {
+                        maxArea = area;
+                        largestRectangle = CvInvoke.BoundingRectangle(contours[i]);
+                    }
+                }
+
+                return largestRectangle; // Returns an empty rectangle if no red object is found
+            }
+        }
+
+
+
+        //funcao que deteta objetos
+        public static void imageDetect(Image<Bgr, byte> imgOrig)
+        {
+            unsafe
+            {
+
+                // Get the width and height of the image
+                int width = imgOrig.Width;
+                int height = imgOrig.Height;
+
+                // Create an auxiliary image with a padding border of 1 pixel on all sides
+                //Image<Bgr, byte> imgAux = new Image<Bgr, byte>(width , height );
+                //para não estragar imagem
+                //imgAux = imgOrig.Copy(new Rectangle());
+                //CvInvoke.cvCopy(imgOrig, imgAux, imgOrig); // Border is replicated
+
+                //por enquanto cagamos a original
+                ConvertToBW_Otsu(imgOrig);
+                LabelConnectedComponents(imgOrig);
+               
+
+            }
+
+        }
+
+        public static void LabelConnectedComponents(Image<Bgr, byte> binaryImage)
+        {
+            int width = binaryImage.Width;
+            int height = binaryImage.Height;
+            int nextLabel = 1; // Start labeling connected components from 1.
+
+            Dictionary<int, int> equivalences = new Dictionary<int, int>();
+
+            unsafe
+            {
+                MIplImage mO = binaryImage.MIplImage;
+                byte* dataPtr = (byte*)mO.ImageData.ToPointer();
+                int widthStep = mO.WidthStep;
+                int nChannels = mO.NChannels; // Number of channels (3 for BGR)
+
+                // First pass: Assign provisional labels and record equivalences
+                for (int y = 0; y < height; y++)
+                {
+                    for (int x = 0; x < width; x++)
+                    {
+                        byte* pixelPtr = dataPtr + y * widthStep + x * nChannels;
+
+                        // Check if the pixel is black (0 in all channels)
+                        if (pixelPtr[0] == 0 && pixelPtr[1] == 0 && pixelPtr[2] == 0) // Foreground pixel
+                        {
+                            byte leftLabel = (x > 0) ? (dataPtr + y * widthStep + (x - 1) * nChannels)[0] : (byte)255;
+                            byte topLabel = (y > 0) ? (dataPtr + (y - 1) * widthStep + x * nChannels)[0] : (byte)255;
+
+                            if (leftLabel == 255 && topLabel == 255) // Both neighbors are background
+                            {
+                                pixelPtr[0] = pixelPtr[1] = pixelPtr[2] = (byte)nextLabel++; // Assign a new label to all channels
+                            }
+                            else if (leftLabel != 255 && topLabel == 255) // Only left is labeled
+                            {
+                                pixelPtr[0] = pixelPtr[1] = pixelPtr[2] = leftLabel; // Use the left label
+                            }
+                            else if (leftLabel == 255 && topLabel != 255) // Only top is labeled
+                            {
+                                pixelPtr[0] = pixelPtr[1] = pixelPtr[2] = topLabel; // Use the top label
+                            }
+                            else // Both left and top are labeled
+                            {
+                                byte minLabel = Math.Min(leftLabel, topLabel);
+                                pixelPtr[0] = pixelPtr[1] = pixelPtr[2] = minLabel; // Assign the smaller label
+
+                                if (leftLabel != topLabel)
+                                {
+                                    // Record equivalence between left and top labels
+                                    if (!equivalences.ContainsKey(leftLabel))
+                                        equivalences[leftLabel] = leftLabel;
+
+                                    if (!equivalences.ContainsKey(topLabel))
+                                        equivalences[topLabel] = topLabel;
+
+                                    int rootLeft = FindRoot(equivalences, leftLabel);
+                                    int rootTop = FindRoot(equivalences, topLabel);
+
+                                    if (rootLeft != rootTop)
+                                        equivalences[rootTop] = rootLeft;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Second pass: Resolve equivalences
+                for (int y = 0; y < height; y++)
+                {
+                    for (int x = 0; x < width; x++)
+                    {
+                        byte* pixelPtr = dataPtr + y * widthStep + x * nChannels;
+
+                        // Check if the pixel is labeled (not white or background)
+                        if (pixelPtr[0] != 255 && pixelPtr[0] != 0)
+                        {
+                            int rootLabel = FindRoot(equivalences, pixelPtr[0]);
+                            pixelPtr[0] = pixelPtr[1] = pixelPtr[2] = (byte)rootLabel; // Update all channels
+                        }
+                    }
+                }
+            }
+        }
+
+        private static int FindRoot(Dictionary<int, int> equivalences, int label)
+        {
+            while (equivalences.ContainsKey(label) && equivalences[label] != label)
+            {
+                label = equivalences[label];
+            }
+            return label;
         }
 
 
