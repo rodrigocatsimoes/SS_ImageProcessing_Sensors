@@ -18,6 +18,7 @@ using ResultsDLL;
 using Emgu.CV.CvEnum;
 using Emgu.CV.Util;
 
+
 namespace SS_OpenCV
 {
     class ImageClass
@@ -1249,7 +1250,7 @@ namespace SS_OpenCV
             {
 
                 // Add padding to the rectangle
-                const int padding = 10;
+                const int padding = -25;
                 Rectangle paddedRectangle = AddPadding(largestRectangle, padding, imgOrig.Size);
                 // Crop the image to the detected rectangle
                 return CropImage(imgOrig, paddedRectangle);
@@ -1455,6 +1456,81 @@ namespace SS_OpenCV
                 label = equivalences[label];
             }
             return label;
+        }
+
+        public static Image<Bgr, byte> ReplaceColour(Image<Bgr, byte> imgOrig, int threshold)
+        {
+            // Create a new image to store the result, same size as the original
+            Image<Bgr, byte> resultImg = imgOrig.CopyBlank();
+
+            // Iterate through each pixel in the image
+            for (int y = 0; y < imgOrig.Height; y++)
+            {
+                for (int x = 0; x < imgOrig.Width; x++)
+                {
+                    // Get the pixel color at (x, y)
+                    Bgr pixelColor = imgOrig[y, x];
+
+                    // Check if the pixel is "almost black" within the threshold
+                    if (pixelColor.Blue <= threshold &&
+                        pixelColor.Green <= threshold &&
+                        pixelColor.Red <= threshold)
+                    {
+                        // Retain black (or almost black) pixels
+                        resultImg[y, x] = new Bgr(0, 0, 0);
+                    }
+                    else
+                    {
+                        // Replace other colors with white
+                        resultImg[y, x] = new Bgr(255, 255, 255);
+                    }
+                }
+            }
+
+            return resultImg;
+        }
+
+
+
+        public static void SeparateNumbers(Image<Bgr, byte> imgOrig)
+        {
+            // Get the dimensions of the original image
+            int width = imgOrig.Width;
+            int height = imgOrig.Height;
+
+            // Calculate the middle of the x-axis
+            int midX = width / 2;
+
+            // Crop the left and right halves of the image
+            var leftHalf = imgOrig.Copy(new System.Drawing.Rectangle(0, 0, midX, height));
+            var rightHalf = imgOrig.Copy(new System.Drawing.Rectangle(midX, 0, width - midX, height));
+
+            // Resize the halves to focus on the digits
+            var resizedLeft = ResizeToDigit(leftHalf);
+            var resizedRight = ResizeToDigit(rightHalf);
+
+            // Display the resulting images
+            CvInvoke.Imshow("Left Digit", resizedLeft);
+            CvInvoke.Imshow("Right Digit", resizedRight);
+
+            // Wait for a key press to close the windows
+            CvInvoke.WaitKey(0);
+        }
+
+
+        //NAO TÁ A DAR
+        private static Image<Bgr, byte> ResizeToDigit(Image<Bgr, byte> halfImage)
+        {
+          
+            using (var contours = new VectorOfVectorOfPoint())
+            {
+                CvInvoke.FindContours(halfImage.Convert<Gray, byte>(), contours, null, Emgu.CV.CvEnum.RetrType.External, Emgu.CV.CvEnum.ChainApproxMethod.ChainApproxSimple);
+
+                // Get the bounding rectangle of the object
+                var rect = CvInvoke.BoundingRectangle(contours[0]);
+
+                return CropImage(halfImage, rect);
+            }
         }
 
 
