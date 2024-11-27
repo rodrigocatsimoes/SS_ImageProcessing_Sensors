@@ -24,6 +24,11 @@ namespace SS_OpenCV
     class ImageClass
     {
 
+        public int Label { get; set; }
+        public int Area { get; set; }
+        public Rectangle BoundingRectangle { get; set; }
+        public float FormFactor { get; set; }
+
         /// <summary>
         /// Image Negative using EmguCV library
         /// Slower method
@@ -1220,7 +1225,7 @@ namespace SS_OpenCV
             if (level == 0) {
 
                 //deteção de objetos com met componenetes ligados
-                imageDetect(imgOrig);
+                //imageDetect(imgOrig);
 
                 //comparar imgDest com imagens de referencia
 
@@ -1230,9 +1235,9 @@ namespace SS_OpenCV
 
 
                 // Call the SignalDetect function and update the original image
-                imgOrig = SignalDetect(imgOrig);
+                //imgOrig = SignalDetect(imgOrig);
                 //deteção de objetos com met componenetes ligados
-                imageDetect(imgOrig);
+                //imageDetect(imgOrig);
                 //comparar imgDest com imagens de referencia
 
             }
@@ -1241,29 +1246,6 @@ namespace SS_OpenCV
 
 
 
-        public static Image<Bgr, byte> SignalDetect(Image<Bgr, byte> imgOrig)
-        {
-            //saturate red channel
-            SaturateRed(imgOrig);
-
-            // Detect the largest red object
-            Rectangle largestRectangle = DetectLargestRedObject(imgOrig.ToBitmap());
-
-            if (!largestRectangle.IsEmpty)
-            {
-
-                // Add padding to the rectangle
-                const int padding = 0;
-                Rectangle paddedRectangle = AddPadding(largestRectangle, padding, imgOrig.Size);
-                // Crop the image to the detected rectangle
-                return CropImage(imgOrig, paddedRectangle);
-            }
-            else
-            {
-                Console.WriteLine("No valid rectangle to crop.");
-                return imgOrig; // Return the original image if no valid rectangle is found
-            }
-        }
 
         private static Rectangle AddPadding(Rectangle rect, int padding, Size imageSize)
         {
@@ -1292,179 +1274,206 @@ namespace SS_OpenCV
             return originalImage.GetSubRect(rect).Clone();
         }
 
-
-        public static void SaturateRed(Image<Bgr, byte> imgOrig)
+        public static void SaturateRedOnly(Image<Bgr, byte> imgOrig)
         {
             unsafe
             {
-                // direct access to the image memory(sequencial)
-                // direcion top left -> bottom right
-
+                // Direct access to the image memory
                 MIplImage m = imgOrig.MIplImage;
-                byte* dataPtr = (byte*)m.ImageData.ToPointer(); // Pointer to the image
-                //byte blue, green, red, gray;
+                byte* dataPtr = (byte*)m.ImageData.ToPointer(); // Pointer to the image data
                 int width = imgOrig.Width;
-
                 int height = imgOrig.Height;
-                int nChan = m.NChannels; // number of channels - 3
-                int padding = m.WidthStep - m.NChannels * m.Width; // alinhament bytes (padding)
+                int nChan = m.NChannels; // Number of channels - 3
+                int padding = m.WidthStep - m.NChannels * m.Width; // Alignment bytes (padding)
                 int x, y;
 
-                if (nChan == 3) // image in RGB
+                if (nChan == 3) // Ensure image is in BGR format (3 channels)
                 {
                     for (y = 0; y < height; y++)
                     {
                         for (x = 0; x < width; x++)
-
-
-                            dataPtr[2] = (byte)(4 * dataPtr[2]);
-
-                        // advance the pointer to the next pixel
-                        dataPtr += nChan;
-                    }
-                    //at the end of the line advance the pointer by the aligment bytes (padding)
-                    dataPtr += padding;
-                }
-            }
-
-        }
-    
-            
-
-
-    public static Rectangle DetectLargestRedObject(Bitmap inputImage)
-        {
-            if (inputImage == null)
-                throw new ArgumentNullException(nameof(inputImage));
-
-            // Dimensions of the image
-            int width = inputImage.Width;
-            int height = inputImage.Height;
-
-            // Track the largest red object
-            Rectangle largestRectangle = Rectangle.Empty;
-            int maxArea = 0;
-
-            // Create a visited map for flood fill
-            bool[,] visited = new bool[height, width];
-
-            for (int y = 0; y < height; y++)
-            {
-                for (int x = 0; x < width; x++)
-                {
-                    // Skip already visited pixels
-                    if (visited[y, x]) continue;
-
-                    // Check if the pixel is red
-                    Color pixelColor = inputImage.GetPixel(x, y);
-                    if (IsRed(pixelColor))
-                    {
-                        // Perform a flood-fill to find the connected component
-                        Rectangle boundingBox;
-                        int area = FloodFill(inputImage, x, y, visited, out boundingBox);
-
-                        // Update the largest rectangle if this is the biggest area so far
-                        if (area > maxArea)
                         {
-                            maxArea = area;
-                            largestRectangle = boundingBox;
+                            byte* pixelPtr = dataPtr + y * m.WidthStep + x * nChan;
+
+                            // Get the current values of the red, green, and blue channels
+                            byte blue = pixelPtr[0];  // Blue channel is at index 0
+                            byte green = pixelPtr[1]; // Green channel is at index 1
+                            byte red = pixelPtr[2];   // Red channel is at index 2
+
+                            // Check if green and blue channels are below 100 and the red channel is above 100
+                            if (green < 65 && blue < 65 && red > 80)
+                            {
+                                // Increase the red channel's intensity (ensure it doesn't exceed 255)
+                                red = (byte)Math.Min(255, red + 100); // You can adjust the value '50' for desired saturation
+                                pixelPtr[2] = red; // Update the red channel
+                            }
+
+                            // Blue and Green channels remain unchanged
+                            // No need to modify pixelPtr[0] or pixelPtr[1]
                         }
                     }
                 }
             }
-
-            return largestRectangle;
         }
 
-        private static bool IsRed(Color color)
-        {
-            // Define thresholds for red in BGR
-            return color.R > 100 && color.G < 80 && color.B < 80; // Adjust thresholds as needed
-        }
 
-        private static int FloodFill(Bitmap image, int startX, int startY, bool[,] visited, out Rectangle boundingBox)
-        {
-            // Initialize flood fill
-            int width = image.Width;
-            int height = image.Height;
-            int minX = startX, minY = startY, maxX = startX, maxY = startY;
-
-            // Use a queue to track pixels for flood fill
-            Queue<Point> queue = new Queue<Point>();
-            queue.Enqueue(new Point(startX, startY));
-            visited[startY, startX] = true;
-
-            int area = 0;
-
-            while (queue.Count > 0)
-            {
-                Point point = queue.Dequeue();
-                int x = point.X;
-                int y = point.Y;
-
-                // Update bounding box
-                minX = Math.Min(minX, x);
-                minY = Math.Min(minY, y);
-                maxX = Math.Max(maxX, x);
-                maxY = Math.Max(maxY, y);
-
-                area++;
-
-                // Check neighbors (4-connectivity)
-                foreach (var neighbor in GetNeighbors(x, y, width, height))
-                {
-                    int nx = neighbor.X;
-                    int ny = neighbor.Y;
-
-                    if (!visited[ny, nx] && IsRed(image.GetPixel(nx, ny)))
-                    {
-                        visited[ny, nx] = true;
-                        queue.Enqueue(new Point(nx, ny));
-                    }
-                }
-            }
-
-            // Set the bounding box
-            boundingBox = new Rectangle(minX, minY, maxX - minX + 1, maxY - minY + 1);
-            return area;
-        }
-
-        private static IEnumerable<Point> GetNeighbors(int x, int y, int width, int height)
-        {
-            // Return valid neighbors for 4-connectivity
-            if (x > 0) yield return new Point(x - 1, y);
-            if (x < width - 1) yield return new Point(x + 1, y);
-            if (y > 0) yield return new Point(x, y - 1);
-            if (y < height - 1) yield return new Point(x, y + 1);
-        }
-        
-
-
-
-        //funcao que deteta objetos
-        public static void imageDetect(Image<Bgr, byte> imgOrig)
+        public static void IncreaseSaturation(Image<Bgr, byte> imgOrig, double saturationScale)
         {
             unsafe
             {
-
-                // Get the width and height of the image
+                MIplImage m = imgOrig.MIplImage;
+                byte* dataPtr = (byte*)m.ImageData.ToPointer(); // Pointer to the image
                 int width = imgOrig.Width;
                 int height = imgOrig.Height;
+                int nChan = m.NChannels; // Number of channels (3 for RGB)
+                int padding = m.WidthStep - nChan * width; // Alignment bytes (padding)
+                int x, y;
 
-                // Create an auxiliary image with a padding border of 1 pixel on all sides
-                //Image<Bgr, byte> imgAux = new Image<Bgr, byte>(width , height );
-                //para não estragar imagem
-                //imgAux = imgOrig.Copy(new Rectangle());
-                //CvInvoke.cvCopy(imgOrig, imgAux, imgOrig); // Border is replicated
+                if (nChan == 3) // Ensure the image is RGB
+                {
+                    for (y = 0; y < height; y++)
+                    {
+                        for (x = 0; x < width; x++)
+                        {
+                            // Get RGB values
+                            byte blue = dataPtr[0];
+                            byte green = dataPtr[1];
+                            byte red = dataPtr[2];
 
-                //por enquanto cagamos a original
-                ConvertToBW_Otsu(imgOrig);
-                LabelConnectedComponents(imgOrig);
-               
+                            // Convert RGB to HSV
+                            double hue, saturation, value;
+                            RgbToHsv(red, green, blue, out hue, out saturation, out value);
 
+                            // Increase Saturation
+                            saturation *= saturationScale; // Scale the saturation
+                            if (saturation > 1.0) saturation = 1.0; // Clamp to 1.0
+
+                            // Convert back to RGB
+                            HsvToRgb(hue, saturation, value, out red, out green, out blue);
+
+                            // Set the new RGB values
+                            dataPtr[0] = blue;
+                            dataPtr[1] = green;
+                            dataPtr[2] = red;
+
+                            // Advance the pointer to the next pixel
+                            dataPtr += nChan;
+                        }
+
+                        // At the end of the line, advance the pointer by alignment bytes (padding)
+                        dataPtr += padding;
+                    }
+                }
+            }
+        }
+
+        // RGB to HSV conversion
+        private static void RgbToHsv(byte r, byte g, byte b, out double hue, out double saturation, out double value)
+        {
+            double red = r / 255.0;
+            double green = g / 255.0;
+            double blue = b / 255.0;
+
+            double max = Math.Max(red, Math.Max(green, blue));
+            double min = Math.Min(red, Math.Min(green, blue));
+            double delta = max - min;
+
+            hue = 0.0;
+            if (delta != 0)
+            {
+                if (max == red)
+                    hue = (green - blue) / delta;
+                else if (max == green)
+                    hue = 2 + (blue - red) / delta;
+                else
+                    hue = 4 + (red - green) / delta;
+
+                hue *= 60;
+                if (hue < 0) hue += 360;
             }
 
+            saturation = (max == 0) ? 0 : delta / max;
+            value = max;
         }
+
+        // HSV to RGB conversion
+        private static void HsvToRgb(double hue, double saturation, double value, out byte r, out byte g, out byte b)
+        {
+            int i = (int)(hue / 60) % 6;
+            double f = (hue / 60) - i;
+            double p = value * (1 - saturation);
+            double q = value * (1 - f * saturation);
+            double t = value * (1 - (1 - f) * saturation);
+
+            double red, green, blue;
+            switch (i)
+            {
+                case 0: red = value; green = t; blue = p; break;
+                case 1: red = q; green = value; blue = p; break;
+                case 2: red = p; green = value; blue = t; break;
+                case 3: red = p; green = q; blue = value; break;
+                case 4: red = t; green = p; blue = value; break;
+                default: red = value; green = p; blue = q; break;
+            }
+
+            r = (byte)(red * 255);
+            g = (byte)(green * 255);
+            b = (byte)(blue * 255);
+        }
+
+        public static void ConvertToBWRed(Emgu.CV.Image<Bgr, byte> img, int threshold)
+        {
+            unsafe
+            {
+                // Direct access to the image memory
+                MIplImage m = img.MIplImage;
+                byte* dataPtr = (byte*)m.ImageData.ToPointer(); // Pointer to the image data
+                byte blue, green, red;
+
+                int width = img.Width;
+                int height = img.Height;
+                int nChan = m.NChannels; // Number of channels - 3
+                int padding = m.WidthStep - m.NChannels * m.Width; // Alignment bytes (padding)
+                int x, y;
+
+                if (nChan == 3) // Ensure the image is in BGR format (3 channels)
+                {
+                    for (y = 0; y < height; y++)
+                    {
+                        for (x = 0; x < width; x++)
+                        {
+                            // Retrieve the color components of the current pixel
+                            blue = dataPtr[0];   // Blue channel is at index 0
+                            green = dataPtr[1];  // Green channel is at index 1
+                            red = dataPtr[2];    // Red channel is at index 2
+
+                            // Check the red channel against the threshold
+                            if (red > threshold && blue < 80 && green < 80)
+                            {
+                                // If the red channel is above the threshold, set the pixel to white
+                                dataPtr[0] = dataPtr[1] = dataPtr[2] = 0;  // Set blue, green, and red to 255 (white)
+                            }
+                            else
+                            {
+                                // If the red channel is below the threshold, set the pixel to black
+                                dataPtr[0] = dataPtr[1] = dataPtr[2] = 255;  // Set blue, green, and red to 0 (black)
+                            }
+
+                            // Move to the next pixel (advance the pointer)
+                            dataPtr += nChan;
+                        }
+
+                        // At the end of the line, advance the pointer by the alignment bytes (padding)
+                        dataPtr += padding;
+                    }
+                }
+            }
+        }
+
+
+
+
+
 
         public static void LabelConnectedComponents(Image<Bgr, byte> binaryImage)
         {
@@ -1558,37 +1567,88 @@ namespace SS_OpenCV
             return label;
         }
 
-        public static Image<Bgr, byte> ReplaceColour(Image<Bgr, byte> imgOrig, int threshold)
+        public static Rectangle GetValidBoundingRectangle(Image<Bgr, byte> labeledImage,int minAreaThreshold,float formFactorTolerance)
         {
-            // Create a new image to store the result, same size as the original
-            Image<Bgr, byte> resultImg = imgOrig.CopyBlank();
+            int width = labeledImage.Width;
+            int height = labeledImage.Height;
 
-            // Iterate through each pixel in the image
-            for (int y = 0; y < imgOrig.Height; y++)
+            Rectangle? validBoundingRectangle = null;  // Nullable Rectangle to store the best match
+            int largestArea = 0;
+
+            unsafe
             {
-                for (int x = 0; x < imgOrig.Width; x++)
-                {
-                    // Get the pixel color at (x, y)
-                    Bgr pixelColor = imgOrig[y, x];
+                MIplImage mO = labeledImage.MIplImage;
+                byte* dataPtr = (byte*)mO.ImageData.ToPointer();
+                int widthStep = mO.WidthStep;
+                int nChannels = mO.NChannels;
 
-                    // Check if the pixel is "almost black" within the threshold
-                    if (pixelColor.Blue <= threshold &&
-                        pixelColor.Green <= threshold &&
-                        pixelColor.Red <= threshold)
+                // Dictionary to store label data: (Area, BoundingRectangle)
+                Dictionary<int, (int Area, Rectangle BoundingRectangle)> components =
+                    new Dictionary<int, (int, Rectangle)>();
+
+                // Traverse the labeled image to extract properties
+                for (int y = 0; y < height; y++)
+                {
+                    for (int x = 0; x < width; x++)
                     {
-                        // Retain black (or almost black) pixels
-                        resultImg[y, x] = new Bgr(0, 0, 0);
+                        byte* pixelPtr = dataPtr + y * widthStep + x * nChannels;
+
+                        // Check if the pixel is labeled (not white or background)
+                        if (pixelPtr[0] != 255 && pixelPtr[0] != 0)
+                        {
+                            int label = pixelPtr[0]; // All channels have the same label value
+
+                            if (!components.ContainsKey(label))
+                            {
+                                // Initialize a new component with the current pixel
+                                components[label] = (0, new Rectangle(x, y, 1, 1));
+                            }
+
+                            // Update area
+                            var (area, rect) = components[label];
+                            area++;
+
+                            // Update bounding rectangle
+                            rect = Rectangle.FromLTRB(
+                                Math.Min(rect.Left, x),
+                                Math.Min(rect.Top, y),
+                                Math.Max(rect.Right, x + 1),
+                                Math.Max(rect.Bottom, y + 1)
+                            );
+
+                            components[label] = (area, rect);
+                        }
                     }
-                    else
+                }
+
+                // Loop through components to find the valid rectangle with largest area
+                foreach (var kvp in components)
+                {
+                    int label = kvp.Key;
+                    int area = kvp.Value.Area;
+                    Rectangle rect = kvp.Value.BoundingRectangle;
+
+                    // Calculate form factor
+                    float formFactor = (float)rect.Width / rect.Height;
+
+                    // Check area and form factor constraints
+                    if (area > minAreaThreshold &&
+                        Math.Abs(formFactor - 1.0f) <= formFactorTolerance)
                     {
-                        // Replace other colors with white
-                        resultImg[y, x] = new Bgr(255, 255, 255);
+                        // If the component is valid and has a larger area than the previous best, update the result
+                        if (area > largestArea)
+                        {
+                            validBoundingRectangle = rect;
+                            largestArea = area;
+                        }
                     }
                 }
             }
 
-            return resultImg;
+            // Return the valid rectangle or a default empty rectangle if no valid component is found
+            return validBoundingRectangle ?? Rectangle.Empty;
         }
+
 
 
 
