@@ -14,7 +14,7 @@ namespace SS_OpenCV
         Image<Bgr, Byte> number2 = null;//resulting second digit
         Image<Bgr, Byte> img = null; // working image
         Image<Bgr, Byte> imgUndo = null; // undo backup image - UNDO
-        Image<Bgr, Byte> imgOrig = null; // original image
+        Image<Bgr, Byte> imgAux = null; // original image
 
         string title_bak = "";
 
@@ -266,27 +266,42 @@ namespace SS_OpenCV
             Cursor = Cursors.Default; // normal cursor 
         }
 
-        private void dectedLvl1ToolStripMenuItem_Click(object sender, EventArgs e)
+        private void dectedLvl1ToolStripMenuItem_Click(object sender, EventArgs e) //PRIMEIRA PARTE
         {
             //Image<Bgr, byte> imgDest;
 
             if (img == null) // verify if the image is already opened
                 return;
+
             Cursor = Cursors.WaitCursor; // clock cursor 
 
             //copy Undo Image
             imgUndo = img.Copy();
+            imgAux = img.Copy();
 
-            //crop da região de importancia
-            //img = ImageClass.SignalDetect(img);
+            //binarização com treshhold
+            ImageClass.ConvertToBWRed(imgAux, 140);
 
-            //remover cores 
-            //img = ImageClass.ReplaceColour(img,70);
-            //binarizar e componenetes ligados
-            //ImageClass.imageDetect(img);
+            //algortimo de componenetes ligados
+            ImageClass.LabelConnectedComponents(imgAux); //acho que tá a fazer mal
+
+            //algortimo que dá o bounding rectangle do objeto maior e mais redondo
+            Rectangle rect = ImageClass.GetValidBoundingRectangle(imgAux, 3000, 0.2f); //fator de forma > 0.8 e mais de 3k pixeis
+
+            //cortar imagem original om retangulo
+            img = ImageClass.CropImage(img, rect);
+
+            //binarizacao normal
+            ImageClass.ConvertToBW_Otsu(img);
+
+            //algortimo de componenetes ligados
+            ImageClass.LabelConnectedComponents(img);
+
+
 
             ImageViewer.Image = img;
             ImageViewer.Refresh(); // refresh image on the screen
+
 
             Cursor = Cursors.Default; // normal cursor 
         }
@@ -322,7 +337,7 @@ namespace SS_OpenCV
 
             //copy Undo Image
             imgUndo = img.Copy();
-            imgOrig = img.Copy();
+            //imgOrig = img.Copy();
 
 
             //imgDest = img.Copy();
@@ -349,6 +364,7 @@ namespace SS_OpenCV
 
             //copy Undo Image
             imgUndo = img.Copy();
+            //imgOrig = img.Copy();
 
             //imgDest = img.Copy();
 
@@ -372,22 +388,19 @@ namespace SS_OpenCV
             //copy Undo Image
             imgUndo = img.Copy();
 
-            //implement
             //algortimo de componenetes ligados
-            ImageClass.ConvertToBW_Otsu(img);
-            CvInvoke.Imshow("imagem bin", img);
             ImageClass.LabelConnectedComponents(img); //acho que tá a fazer mal
 
 
             //algortimo que dá o bounding rectangle do objeto maior e mais redondo
             //DESCOBRIR MELHORES TRESHOLDS
-            //Rectangle rect = ImageClass.GetValidBoundingRectangle(img,80,0.8f); //problema tá aqui
+            Rectangle rect = ImageClass.GetValidBoundingRectangle(img,80,0.8f);
             //imgOrig.Draw(rect, new Bgr(Color.Green), 3);
 
-            //ImageClass.CropImage(imgOrig,rect);
+            //imgOrig = ImageClass.CropImage(imgOrig,rect);
 
             //CvInvoke.Imshow("zoom no sinal", imgOrig);
-            ImageViewer.Image = img;
+            //ImageViewer.Image = imgOrig;
             ImageViewer.Refresh(); // refresh image on the screen
 
             Cursor = Cursors.Default; // normal cursor 
