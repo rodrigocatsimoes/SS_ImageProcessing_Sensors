@@ -4,13 +4,18 @@ using System.Linq;
 using System.Windows.Forms;
 using Emgu.CV;
 using Emgu.CV.Structure;
+using Emgu.CV.UI;
 
 namespace SS_OpenCV
-{ 
+{
     public partial class MainForm : Form
     {
+        Image<Bgr, Byte> number1 = null;//resulting first digit
+        Image<Bgr, Byte> number2 = null;//resulting second digit
         Image<Bgr, Byte> img = null; // working image
         Image<Bgr, Byte> imgUndo = null; // undo backup image - UNDO
+        Image<Bgr, Byte> imgOrig = null; // original image
+
         string title_bak = "";
 
         public MainForm()
@@ -69,7 +74,7 @@ namespace SS_OpenCV
         private void undoToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (imgUndo == null) // verify if the image is already opened
-                return; 
+                return;
             Cursor = Cursors.WaitCursor;
             img = imgUndo.Copy();
 
@@ -205,7 +210,7 @@ namespace SS_OpenCV
             form2.ShowDialog();
             double contraste = Convert.ToInt32(form2.ValueTextBox.Text);
 
-            ImageClass.BrightContrast(img,brilho,contraste);
+            ImageClass.BrightContrast(img, brilho, contraste);
 
             ImageViewer.Image = img;
             ImageViewer.Refresh(); // refresh image on the screen
@@ -222,14 +227,170 @@ namespace SS_OpenCV
         {
             FilterForm ff = new FilterForm();
 
-            if(ff.ShowDialog() == DialogResult.OK)
+            if (ff.ShowDialog() == DialogResult.OK)
             {
                 //ff.matrix;
             }
         }
+        private void histogramGrayToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+
+            if (img == null) return;
+            //Cursor = Cursors.WaitCursor;
+
+            int[] hist = ImageClass.Histogram_Gray(img);
+
+            histogramForm Hist = new histogramForm(hist);
+            Hist.ShowDialog();
+        }
+
+        private void imageDetectToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+
+            //Image<Bgr, byte> imgDest;
+
+            if (img == null) // verify if the image is already opened
+                return;
+            Cursor = Cursors.WaitCursor; // clock cursor 
+
+            //copy Undo Image
+            imgUndo = img.Copy();
+
+            //imgDest = img.Copy();
+
+            //ImageClass.imageDetect(img);
+
+            ImageViewer.Image = img;
+            ImageViewer.Refresh(); // refresh image on the screen
+
+            Cursor = Cursors.Default; // normal cursor 
+        }
+
+        private void dectedLvl1ToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            //Image<Bgr, byte> imgDest;
+
+            if (img == null) // verify if the image is already opened
+                return;
+            Cursor = Cursors.WaitCursor; // clock cursor 
+
+            //copy Undo Image
+            imgUndo = img.Copy();
+
+            //crop da região de importancia
+            //img = ImageClass.SignalDetect(img);
+
+            //remover cores 
+            //img = ImageClass.ReplaceColour(img,70);
+            //binarizar e componenetes ligados
+            //ImageClass.imageDetect(img);
+
+            ImageViewer.Image = img;
+            ImageViewer.Refresh(); // refresh image on the screen
+
+            Cursor = Cursors.Default; // normal cursor 
+        }
+
+        private void isolateDigitsToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            //Image<Bgr, byte> imgDest;
+
+            if (img == null) // verify if the image is already opened
+                return;
+            Cursor = Cursors.WaitCursor; // clock cursor 
+
+            //copy Undo Image
+            imgUndo = img.Copy();
+
+            //imgDest = img.Copy();
+
+            ImageClass.SeparateNumbers(img);
+
+            ImageViewer.Image = img;
+            ImageViewer.Refresh(); // refresh image on the screen
+
+            Cursor = Cursors.Default; // normal cursor 
+        }
+
+        private void saturateRedChannelToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            //Image<Bgr, byte> imgDest;
+
+            if (img == null) // verify if the image is already opened
+                return;
+            Cursor = Cursors.WaitCursor; // clock cursor 
+
+            //copy Undo Image
+            imgUndo = img.Copy();
+            imgOrig = img.Copy();
+
+
+            //imgDest = img.Copy();
+
+            //implementado com HSV
+            //ImageClass.IncreaseSaturation(img, 6);
+
+            //implementado só a verificar valores
+            ImageClass.SaturateRedOnly(img);
+
+            ImageViewer.Image = img;
+            ImageViewer.Refresh(); // refresh image on the screen
+
+            Cursor = Cursors.Default; // normal cursor 
+        }
+
+        private void otsuRedToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            //Image<Bgr, byte> imgDest;
+
+            if (img == null) // verify if the image is already opened
+                return;
+            Cursor = Cursors.WaitCursor; // clock cursor 
+
+            //copy Undo Image
+            imgUndo = img.Copy();
+
+            //imgDest = img.Copy();
+
+            //binarização com treshhold
+            ImageClass.ConvertToBWRed(img, 140);
+
+            ImageViewer.Image = img;
+            ImageViewer.Refresh(); // refresh image on the screen
+
+            Cursor = Cursors.Default; // normal cursor 
+        }
+
+        private void signalDetectToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            //Image<Bgr, byte> imgDest;
+
+            if (img == null) // verify if the image is already opened
+                return;
+            Cursor = Cursors.WaitCursor; // clock cursor 
+
+            //copy Undo Image
+            imgUndo = img.Copy();
+
+            //implement
+            //algortimo de componenetes ligados
+            ImageClass.ConvertToBW_Otsu(img);
+            CvInvoke.Imshow("imagem bin", img);
+            ImageClass.LabelConnectedComponents(img); //acho que tá a fazer mal
+
+
+            //algortimo que dá o bounding rectangle do objeto maior e mais redondo
+            //DESCOBRIR MELHORES TRESHOLDS
+            //Rectangle rect = ImageClass.GetValidBoundingRectangle(img,80,0.8f); //problema tá aqui
+            //imgOrig.Draw(rect, new Bgr(Color.Green), 3);
+
+            //ImageClass.CropImage(imgOrig,rect);
+
+            //CvInvoke.Imshow("zoom no sinal", imgOrig);
+            ImageViewer.Image = img;
+            ImageViewer.Refresh(); // refresh image on the screen
+
+            Cursor = Cursors.Default; // normal cursor 
+        }
     }
-
-
-
-
 }
