@@ -45,6 +45,7 @@
             this.negativeToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.grayToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.brightnessAndContrastToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.histogramGreyToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.transformsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.translationToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.rotationToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -53,12 +54,18 @@
             this.mediaToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.nonUniformToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.autoZoomToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.imageDetectToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.signalDetectToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.dectedLvl1ToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.isolateDigitsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.autoresToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.evalToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.panel1 = new System.Windows.Forms.Panel();
             this.ImageViewer = new Emgu.CV.UI.ImageBox();
             this.statusStrip1 = new System.Windows.Forms.StatusStrip();
             this.statusLabel = new System.Windows.Forms.ToolStripStatusLabel();
+            this.saturateRedChannelToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.otsuRedToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.menuStrip1.SuspendLayout();
             this.panel1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.ImageViewer)).BeginInit();
@@ -133,7 +140,7 @@
             // undoToolStripMenuItem
             // 
             this.undoToolStripMenuItem.Name = "undoToolStripMenuItem";
-            this.undoToolStripMenuItem.Size = new System.Drawing.Size(103, 22);
+            this.undoToolStripMenuItem.Size = new System.Drawing.Size(180, 22);
             this.undoToolStripMenuItem.Text = "Undo";
             this.undoToolStripMenuItem.Click += new System.EventHandler(this.undoToolStripMenuItem_Click);
             // 
@@ -143,7 +150,13 @@
             this.colorToolStripMenuItem,
             this.transformsToolStripMenuItem,
             this.filtersToolStripMenuItem,
-            this.autoZoomToolStripMenuItem});
+            this.autoZoomToolStripMenuItem,
+            this.saturateRedChannelToolStripMenuItem,
+            this.otsuRedToolStripMenuItem,
+            this.signalDetectToolStripMenuItem,
+            this.imageDetectToolStripMenuItem,
+            this.dectedLvl1ToolStripMenuItem,
+            this.isolateDigitsToolStripMenuItem});
             this.imageToolStripMenuItem.Name = "imageToolStripMenuItem";
             this.imageToolStripMenuItem.Size = new System.Drawing.Size(52, 20);
             this.imageToolStripMenuItem.Text = "Image";
@@ -153,7 +166,8 @@
             this.colorToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.negativeToolStripMenuItem,
             this.grayToolStripMenuItem,
-            this.brightnessAndContrastToolStripMenuItem});
+            this.brightnessAndContrastToolStripMenuItem,
+            this.histogramGreyToolStripMenuItem});
             this.colorToolStripMenuItem.Name = "colorToolStripMenuItem";
             this.colorToolStripMenuItem.Size = new System.Drawing.Size(180, 22);
             this.colorToolStripMenuItem.Text = "Color";
@@ -178,6 +192,13 @@
             this.brightnessAndContrastToolStripMenuItem.Size = new System.Drawing.Size(198, 22);
             this.brightnessAndContrastToolStripMenuItem.Text = "Brightness and contrast";
             this.brightnessAndContrastToolStripMenuItem.Click += new System.EventHandler(this.brightnessAndContrastToolStripMenuItem_Click);
+            // 
+            // histogramGreyToolStripMenuItem
+            // 
+            this.histogramGreyToolStripMenuItem.Name = "histogramGreyToolStripMenuItem";
+            this.histogramGreyToolStripMenuItem.Size = new System.Drawing.Size(198, 22);
+            this.histogramGreyToolStripMenuItem.Text = "histogramGrey";
+            this.histogramGreyToolStripMenuItem.Click += new System.EventHandler(this.histogramGrayToolStripMenuItem_Click);
             // 
             // transformsToolStripMenuItem
             // 
@@ -219,13 +240,13 @@
             // mediaToolStripMenuItem
             // 
             this.mediaToolStripMenuItem.Name = "mediaToolStripMenuItem";
-            this.mediaToolStripMenuItem.Size = new System.Drawing.Size(180, 22);
+            this.mediaToolStripMenuItem.Size = new System.Drawing.Size(169, 22);
             this.mediaToolStripMenuItem.Text = "Mean - solution A";
             // 
             // nonUniformToolStripMenuItem
             // 
             this.nonUniformToolStripMenuItem.Name = "nonUniformToolStripMenuItem";
-            this.nonUniformToolStripMenuItem.Size = new System.Drawing.Size(180, 22);
+            this.nonUniformToolStripMenuItem.Size = new System.Drawing.Size(169, 22);
             this.nonUniformToolStripMenuItem.Text = "NonUniform";
             this.nonUniformToolStripMenuItem.Click += new System.EventHandler(this.nonUniformToolStripMenuItem_Click);
             // 
@@ -236,6 +257,34 @@
             this.autoZoomToolStripMenuItem.Size = new System.Drawing.Size(180, 22);
             this.autoZoomToolStripMenuItem.Text = "Auto Zoom";
             this.autoZoomToolStripMenuItem.Click += new System.EventHandler(this.autoZoomToolStripMenuItem_Click);
+            // 
+            // imageDetectToolStripMenuItem
+            // 
+            this.imageDetectToolStripMenuItem.Name = "imageDetectToolStripMenuItem";
+            this.imageDetectToolStripMenuItem.Size = new System.Drawing.Size(180, 22);
+            this.imageDetectToolStripMenuItem.Text = "ImageDetect";
+            this.imageDetectToolStripMenuItem.Click += new System.EventHandler(this.imageDetectToolStripMenuItem_Click);
+            // 
+            // signalDetectToolStripMenuItem
+            // 
+            this.signalDetectToolStripMenuItem.Name = "signalDetectToolStripMenuItem";
+            this.signalDetectToolStripMenuItem.Size = new System.Drawing.Size(180, 22);
+            this.signalDetectToolStripMenuItem.Text = "SignalDetect";
+            this.signalDetectToolStripMenuItem.Click += new System.EventHandler(this.signalDetectToolStripMenuItem_Click);
+            // 
+            // dectedLvl1ToolStripMenuItem
+            // 
+            this.dectedLvl1ToolStripMenuItem.Name = "dectedLvl1ToolStripMenuItem";
+            this.dectedLvl1ToolStripMenuItem.Size = new System.Drawing.Size(180, 22);
+            this.dectedLvl1ToolStripMenuItem.Text = "DectedLvl1";
+            this.dectedLvl1ToolStripMenuItem.Click += new System.EventHandler(this.dectedLvl1ToolStripMenuItem_Click);
+            // 
+            // isolateDigitsToolStripMenuItem
+            // 
+            this.isolateDigitsToolStripMenuItem.Name = "isolateDigitsToolStripMenuItem";
+            this.isolateDigitsToolStripMenuItem.Size = new System.Drawing.Size(180, 22);
+            this.isolateDigitsToolStripMenuItem.Text = "IsolateDigits";
+            this.isolateDigitsToolStripMenuItem.Click += new System.EventHandler(this.isolateDigitsToolStripMenuItem_Click);
             // 
             // autoresToolStripMenuItem
             // 
@@ -293,6 +342,20 @@
             this.statusLabel.Size = new System.Drawing.Size(49, 17);
             this.statusLabel.Text = "X :-   Y:-";
             // 
+            // saturateRedChannelToolStripMenuItem
+            // 
+            this.saturateRedChannelToolStripMenuItem.Name = "saturateRedChannelToolStripMenuItem";
+            this.saturateRedChannelToolStripMenuItem.Size = new System.Drawing.Size(180, 22);
+            this.saturateRedChannelToolStripMenuItem.Text = "saturateRedChannel";
+            this.saturateRedChannelToolStripMenuItem.Click += new System.EventHandler(this.saturateRedChannelToolStripMenuItem_Click);
+            // 
+            // otsuRedToolStripMenuItem
+            // 
+            this.otsuRedToolStripMenuItem.Name = "otsuRedToolStripMenuItem";
+            this.otsuRedToolStripMenuItem.Size = new System.Drawing.Size(180, 22);
+            this.otsuRedToolStripMenuItem.Text = "otsuRed";
+            this.otsuRedToolStripMenuItem.Click += new System.EventHandler(this.otsuRedToolStripMenuItem_Click);
+            // 
             // MainForm
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
@@ -349,6 +412,13 @@
         private Emgu.CV.UI.ImageBox ImageViewer;
         private System.Windows.Forms.ToolStripMenuItem nonUniformToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem brightnessAndContrastToolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem histogramGreyToolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem imageDetectToolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem signalDetectToolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem dectedLvl1ToolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem isolateDigitsToolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem saturateRedChannelToolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem otsuRedToolStripMenuItem;
     }
 }
 
