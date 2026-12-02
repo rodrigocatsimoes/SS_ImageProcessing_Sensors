@@ -19,7 +19,7 @@ Aplicação com interface gráfica para abrir, processar e guardar imagens, com 
 - Transformações geométricas: translação, rotação e zoom.
 - Filtros: média (três variantes), filtro não uniforme com matriz configurável, mediana, Sobel, Roberts e diferenciação.
 - Binarização: limiar fixo e método de Otsu, incluindo uma versão focada na cor vermelha.
-- *Deteção de sinais de trânsito: etiquetagem de componentes ligados, extração do retângulo do sinal e separação dos dígitos.*
+- **Deteção de sinais de trânsito: etiquetagem de componentes ligados, extração do retângulo do sinal e separação dos dígitos.**
 
 `ImageClassMenosGepeto.cs` é uma variante da mesma classe com diferenças na binarização por vermelho.
 
